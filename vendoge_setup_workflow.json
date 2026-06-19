@@ -1,0 +1,320 @@
+{
+  "name": "Vendoge vNetra – Setup (Run Once)",
+  "nodes": [
+    {
+      "id": "setup-trig",
+      "name": "Run Setup Once",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "setup-create",
+      "name": "Create Dashboard Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "create",
+        "title": "Vendoge vNetra Dashboard",
+        "sheetsUi": {
+          "sheetValues": [
+            {
+              "title": "Daily Sales"
+            },
+            {
+              "title": "Machine Sales"
+            },
+            {
+              "title": "Refilling Events"
+            },
+            {
+              "title": "Predictions"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "hdr-sales",
+      "name": "Headers: Daily Sales",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Create Dashboard Sheet').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Daily Sales",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date": "date",
+            "product_id": "product_id",
+            "canonical_name": "canonical_name",
+            "raw_name": "raw_name",
+            "brand": "brand",
+            "category": "category",
+            "price": "price",
+            "cashless_qty": "cashless_qty",
+            "total_qty": "total_qty",
+            "cashless_sales": "cashless_sales",
+            "total_sales": "total_sales"
+          },
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "hdr-mach",
+      "name": "Headers: Machine Sales",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        440,
+        260
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Create Dashboard Sheet').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Machine Sales",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date": "date",
+            "machine": "machine",
+            "product_id": "product_id",
+            "canonical_name": "canonical_name",
+            "brand": "brand",
+            "category": "category",
+            "price": "price",
+            "cash_qty": "cash_qty",
+            "cashless_qty": "cashless_qty",
+            "total_qty": "total_qty",
+            "cash_sales": "cash_sales",
+            "cashless_sales": "cashless_sales",
+            "total_sales": "total_sales"
+          },
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "hdr-ref",
+      "name": "Headers: Refilling",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        440,
+        420
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Create Dashboard Sheet').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Refilling Events",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date": "date",
+            "product_id": "product_id",
+            "canonical_name": "canonical_name",
+            "raw_name": "raw_name",
+            "asset_code": "asset_code",
+            "refiller": "refiller",
+            "prev_qty": "prev_qty",
+            "qty_added": "qty_added",
+            "qty_after": "qty_after",
+            "price": "price",
+            "amount": "amount"
+          },
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "hdr-pred",
+      "name": "Headers: Predictions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        440,
+        580
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Create Dashboard Sheet').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Predictions",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date_run": "date_run",
+            "canonical_name": "canonical_name",
+            "brand": "brand",
+            "category": "category",
+            "price": "price",
+            "today_qty": "today_qty",
+            "today_sales": "today_sales",
+            "avg_qty_7d": "avg_qty_7d",
+            "avg_qty_30d": "avg_qty_30d",
+            "trend_slope_7d": "trend_slope_7d",
+            "predicted_tomorrow_qty": "predicted_tomorrow_qty",
+            "predicted_tomorrow_revenue": "predicted_tomorrow_revenue",
+            "current_stock": "current_stock",
+            "days_to_stockout": "days_to_stockout",
+            "reorder_alert": "reorder_alert",
+            "history_days_available": "history_days_available"
+          },
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "setup-done",
+      "name": "Setup Done – Copy Spreadsheet ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "jsCode": "\nconst ssId = $('Create Dashboard Sheet').first().json.spreadsheetId;\nreturn [{json: {\n  message: 'Setup complete!',\n  spreadsheetId: ssId,\n  nextStep: 'Copy the spreadsheetId above and paste it into the SPREADSHEET_ID_HERE placeholder in the Daily workflow nodes.',\n}}];\n",
+        "mode": "runOnceForAllItems"
+      }
+    }
+  ],
+  "connections": {
+    "Run Setup Once": {
+      "main": [
+        [
+          {
+            "node": "Create Dashboard Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Dashboard Sheet": {
+      "main": [
+        [
+          {
+            "node": "Headers: Daily Sales",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Headers: Machine Sales",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Headers: Refilling",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Headers: Predictions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Headers: Daily Sales": {
+      "main": [
+        [
+          {
+            "node": "Setup Done – Copy Spreadsheet ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "vendoge"
+    }
+  ]
+}

@@ -1,0 +1,848 @@
+{
+  "name": "Vendoge vNetra Daily Dashboard",
+  "nodes": [
+    {
+      "id": "sched-001",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 3 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "code-date",
+      "name": "Set Date",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "\nconst now = new Date();\n// IST = UTC+5:30\nconst ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);\nconst y = ist.getUTCFullYear();\nconst m = String(ist.getUTCMonth() + 1).padStart(2, '0');\nconst d = String(ist.getUTCDate()).padStart(2, '0');\nconst dateStr = `${y}-${m}-${d}`;\n\nreturn [{json: {\n  dateStr,\n  salesFile: `vNetra_SalesByProduct_${dateStr}.xlsx`,\n  refillingFile: `vNetra_ConsolidatedRefilling_${dateStr}.xlsx`,\n  machineFile: `vNetra_MachineWiseSales_${dateStr}.xlsx`,\n}}];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "gds-sales",
+      "name": "Search Sales File",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "operation": "search",
+        "queryString": "={{ 'name = \\'' + $json.salesFile + '\\'' }}",
+        "limit": 1,
+        "options": {
+          "fields": "id,name"
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "2",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "gdd-sales",
+      "name": "Download Sales File",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {
+          "fileName": "={{ $json.name }}"
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "2",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "xls-sales",
+      "name": "Parse Sales XLSX",
+      "type": "n8n-nodes-base.spreadsheetFile",
+      "typeVersion": 2,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "operation": "fromFile",
+        "binaryPropertyName": "data",
+        "options": {
+          "headerRow": true,
+          "includeEmptyCells": false
+        }
+      }
+    },
+    {
+      "id": "agg-sales",
+      "name": "Agg Sales",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "jsCode": "\nconst rows = $input.all()\n  .map(i => i.json)\n  .filter(r => r['Product Name'] && r['Product Name'] !== 'Product Name');\nconst dateStr = $('Set Date').first().json.dateStr;\nreturn [{json: {type: 'sales', date: dateStr, rows}}];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "gds-ref",
+      "name": "Search Refilling File",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "search",
+        "queryString": "={{ 'name = \\'' + $json.refillingFile + '\\'' }}",
+        "limit": 1,
+        "options": {
+          "fields": "id,name"
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "2",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "gdd-ref",
+      "name": "Download Refilling File",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {
+          "fileName": "={{ $json.name }}"
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "2",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "xls-ref",
+      "name": "Parse Refilling XLSX",
+      "type": "n8n-nodes-base.spreadsheetFile",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "operation": "fromFile",
+        "binaryPropertyName": "data",
+        "options": {
+          "headerRow": true,
+          "includeEmptyCells": false
+        }
+      }
+    },
+    {
+      "id": "agg-ref",
+      "name": "Agg Refilling",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "jsCode": "\nconst rows = $input.all()\n  .map(i => i.json)\n  .filter(r => r['Product Name'] && r['Product Name'] !== 'Product Name');\nconst dateStr = $('Set Date').first().json.dateStr;\nreturn [{json: {type: 'refilling', date: dateStr, rows}}];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "gds-mach",
+      "name": "Search Machine File",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        440,
+        500
+      ],
+      "parameters": {
+        "operation": "search",
+        "queryString": "={{ 'name = \\'' + $json.machineFile + '\\'' }}",
+        "limit": 1,
+        "options": {
+          "fields": "id,name"
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "2",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "gdd-mach",
+      "name": "Download Machine File",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        660,
+        500
+      ],
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {
+          "fileName": "={{ $json.name }}"
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "2",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "xls-mach",
+      "name": "Parse Machine XLSX (No Header)",
+      "type": "n8n-nodes-base.spreadsheetFile",
+      "typeVersion": 2,
+      "position": [
+        880,
+        500
+      ],
+      "parameters": {
+        "operation": "fromFile",
+        "binaryPropertyName": "data",
+        "options": {
+          "headerRow": false,
+          "includeEmptyCells": false
+        }
+      }
+    },
+    {
+      "id": "agg-mach",
+      "name": "Agg Machine",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        500
+      ],
+      "parameters": {
+        "jsCode": "\nconst allItems = $input.all();\nconst dateStr = $('Set Date').first().json.dateStr;\nlet currentMachine = '';\nconst machineRows = [];\nconst COL = ['Product ID','Product Code','Product Name','Brand Name','Category','HSN Code','Price',\n             'Cash Quantity','Cashless Quantity','Total Quantity','Cash Sales','Cashless Sales','Total Sales'];\n\nfor (const item of allItems) {\n  const raw = item.json;\n  // Keys are 0,1,2,... when SpreadsheetFile headerRow=false\n  const col0 = String(raw[0] || raw['0'] || '');\n  if (col0.includes('Machine:')) {\n    const m = col0.match(/Machine:\\s*([^\\n]+)/);\n    currentMachine = m ? m[1].trim() : col0.split('\\n')[1] || col0;\n  } else if (col0 === 'Product ID' || col0 === 'Product Code') {\n    // column header row – skip\n  } else if (col0 && col0.length > 5 && currentMachine) {\n    const row = {};\n    COL.forEach((c, i) => { row[c] = raw[i] !== undefined ? raw[i] : raw[String(i)]; });\n    if (row['Product Name']) machineRows.push({...row, machine: currentMachine});\n  }\n}\nreturn [{json: {type: 'machine', date: dateStr, rows: machineRows}}];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "gs-history",
+      "name": "Read History",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        440,
+        700
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "SPREADSHEET_ID_HERE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Daily Sales",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1",
+          "name": "Google Sheets account"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "id": "fmt-hist",
+      "name": "Format History",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        700
+      ],
+      "parameters": {
+        "jsCode": "\nconst rows = $input.all().map(i => i.json);\nreturn [{json: {type: 'history', rows}}];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "merge-all",
+      "name": "Merge All",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "mode": "combineAll",
+        "options": {}
+      }
+    },
+    {
+      "id": "proc-main",
+      "name": "Process & Predict",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const CANON = {\n  \"5 Star Oreo\": \"Cadbury Five Star Oreo\",\n  \"ACT II Nachoz Jalapeno Flavour\": \"ACT II Nachoz Jalapeno\",\n  \"Aloo bhujia\": \"Haldiram Bhujia\",\n  \"BRITANNIA TREAT RICH CREME CHOCO\": \"Britannia Treat Rich Creme Choco\",\n  \"Bingo  Cheese Nachos Flavour\": \"Bingo Cheese Nachos\",\n  \"Bingo Cream & Onion Potato Chips (Rs 30)\": \"Bingo Cream & Onion Chips\",\n  \"Bingo tomato\": \"Bingo Tomato Chips\",\n  \"Blueberry muffin\": \"Blueberry Muffin\",\n  \"Bonn Bourbon\": \"Bonn Bourbon Biscuit\",\n  \"Bouli Moon fills Choco\": \"Bauli Moonfi Rolls\",\n  \"Bourbon Biscuit 35\": \"Bonn Bourbon Biscuit\",\n  \"Britania burbon biscuits\": \"Bonn Bourbon Biscuit\",\n  \"Britannia Treat Croissant Chocolate\": \"Britannia Treat Croissant Chocolate\",\n  \"Britannia Winkin Cow Cold Coffee (Rs.40)\": \"Britannia Winkin Cow Cold Coffee\",\n  \"Brown bread corn sandwich\": \"Brown Bread Corn Sandwich (Fresh)\",\n  \"Brownie\": \"Brownie (Fresh)\",\n  \"CADBURY FUSE\": \"Cadbury Fuse\",\n  \"CAVINS COLD COFFEE\": \"Cavin's Cold Coffee 180ml\",\n  \"CAVINS VANILLA MILKSHAKE\": \"Cavin's Milkshake Vanilla 170ml\",\n  \"COCA COLA ORIG 300ML\": \"Coca Cola Original 300ml\",\n  \"COKE SPRITE CAN\": \"Sprite Can 300ml\",\n  \"Cadbury Dairy Milk Chocolate\": \"Cadbury Dairy Milk\",\n  \"Cadbury Fuse ( RS.10 )\": \"Cadbury Fuse\",\n  \"Cavins Belgian Chocolate\": \"Cavin's Belgian Chocolate Milkshake 180ml\",\n  \"Cavins Belgian Chocolate 180ml\": \"Cavin's Belgian Chocolate Milkshake 180ml\",\n  \"Cavins Chocolate Milkshake\": \"Cavin's Milkshake Chocolate 170ml\",\n  \"Cavins Chocolate Milkshake 180ml\": \"Cavin's Milkshake Chocolate 170ml\",\n  \"Cavins Rose Lassi\": \"Cavin's Rose Lassi 180ml\",\n  \"Cavins Strawberry Milkshake\": \"Cavin's Milkshake Strawberry 170ml\",\n  \"Chocochip Muffin\": \"Chocochip Muffin\",\n  \"Chocochip brownie\": \"Chocochip Brownie (Fresh)\",\n  \"Chocolate truffle pastry\": \"Chocolate Truffle Pastry\",\n  \"Coca Cola Can\": \"Coca Cola Can 300ml\",\n  \"Coca Cola Coke Can\": \"Coca Cola Can 300ml\",\n  \"Coke Zero Rs 30\": \"Coke Zero 300ml\",\n  \"Coke zero sugar\": \"Coke Zero Sugar 300ml\",\n  \"Crax Natkhat Classic (Rs.25)\": \"Crax Natkhat Classic\",\n  \"Crax Rings Chatpata (Rs.25)\": \"Crax Rings Chatpata\",\n  \"Crax cheese balls\": \"Crax Cheese Balls\",\n  \"Cremica Burbon\": \"Cremica Bourbon Biscuit\",\n  \"Cup Noodles Veggi Manchow\": \"Nissin Cup Noodles Veggie Manchow\",\n  \"Dairy milk fruit and nut 50\": \"Cadbury Dairy Milk Fruit & Nut\",\n  \"Dark Fantasy  Choco Fills\": \"Sunfeast Dark Fantasy Choco Fills\",\n  \"Dark Fantasy Sandwich Creme Choco\": \"Sunfeast Dark Fantasy Choco Creme\",\n  \"Diet Coke\": \"Diet Coke 300ml\",\n  \"Diet Coke Can 300ml\": \"Diet Coke 300ml\",\n  \"Donut\": \"Donut (Fresh)\",\n  \"Doritos Sweet Chilli Flavour\": \"Doritos Sweet Chilli\",\n  \"Drink\": null,\n  \"Dukes waffy chocolate\": \"Dukes Wafer Chocolate\",\n  \"Fanta Can\": \"Fanta 300ml\",\n  \"Fanta Rs30\": \"Fanta 300ml\",\n  \"Fuse\": \"Cadbury Fuse\",\n  \"Haldiram Bhujia ( Rs 20 )\": \"Haldiram Bhujia\",\n  \"Haldiram Bhujiya\": \"Haldiram Bhujia\",\n  \"Haldiram Snac Lite Fun Fries Desi Punch\": \"Haldiram Snac Lite Fun Fries Desi Punch\",\n  \"Haldiram Taka Tak\": \"Haldiram Taka Tak\",\n  \"Haldiram TakaTak  ( Rs.20 )\": \"Haldiram Taka Tak\",\n  \"Haldirams Punjabi Tadka\": \"Haldiram Punjabi Tadka\",\n  \"Happydent Wave (Rs 10)\": \"Happydent Wave Gum\",\n  \"Hershey's chocolate milkshake\": \"Hershey's Chocolate Milkshake\",\n  \"Hide & Seek Biscuits\": \"Parle Hide & Seek Chocochip 100g\",\n  \"Hide and Seek\": \"Parle Hide & Seek Chocochip 100g\",\n  \"Kit Kat duo\": \"Nestle Kit Kat\",\n  \"Kitkat Share& Snap\": \"Nestle Kit Kat\",\n  \"Kurkure\": \"Kurkure Original\",\n  \"Kurkure Chilli Chataka\": \"Kurkure Chilli Chataka\",\n  \"Kurkure Lehar Masala Munch\": \"Kurkure Lehar Masala Munch\",\n  \"Kurkure Lehar Masala Munch (Rs 25)\": \"Kurkure Lehar Masala Munch\",\n  \"Lahori zeera\": \"Lahori Zeera Drink 200ml\",\n  \"Lays American Style Cream & Onion\": \"Lays Cream & Onion\",\n  \"Lays Chilli Lemon\": \"Lays Chilli Lemon\",\n  \"Lays Cream and Onion\": \"Lays Cream & Onion\",\n  \"Lays Cream and Onion (MRP 25)\": \"Lays Cream & Onion\",\n  \"Lays Magic Masala\": \"Lays Magic Masala\",\n  \"Lays Spanish Tomato Tango\": \"Lays Spanish Tomato Tango\",\n  \"Lays Wavy Cream and Onion\": \"Lays Wavy Cream and Onion\",\n  \"Lays Wavy Magic Masala\": \"Lays Wavy Magic Masala\",\n  \"Lays Wavy Magic Masala (Rs 20)\": \"Lays Wavy Magic Masala\",\n  \"Lays West Indies Hot and Sweet Chilli\": \"Lays West Indies Hot & Sweet Chilli\",\n  \"Lemon Limca Cold Drink Can\": \"Limca Lemon Lime Can 300ml\",\n  \"MINUTE MAID PULPY ORANGE\": \"Minute Maid Pulpy Orange\",\n  \"Mazza Pet Bottel\": \"Minute Maid Pulpy Orange\",\n  \"Mcvities Hobnob chocochip cookie\": \"McVities Hobnob Chocochip Cookie\",\n  \"Milky Mist Mango Lassi\": \"Milky Mist Mango Lassi\",\n  \"Milky Mist Spiced Mutter Milk\": \"Milky Mist Spiced Butter Milk\",\n  \"Milkybar\": \"Milkybar Moosha\",\n  \"Milkybar Moosha\": \"Milkybar Moosha\",\n  \"Milkybar Moosha (Rs 10)\": \"Milkybar Moosha\",\n  \"Moms Basket Natto lite\": \"Mom's Basket Natto Lite\",\n  \"Moms basket indian masala\": \"Mom's Basket Indian Masala\",\n  \"Moms basket indo korean\": \"Mom's Basket Indo Korean\",\n  \"Moonfils Croissant Vanilla Creme 45 g\": \"Bauli Moonfi Rolls\",\n  \"Mother dairy badaam\": \"Mother Dairy Badam Shake\",\n  \"Mother dairy pista\": \"Mother Dairy Pista Shake\",\n  \"Munch Max Brownie\": \"Nestle Munch Max Brownie\",\n  \"Munchitos Delicious\": \"Munchitos Delicious\",\n  \"Munchitos Delicious (Rs 25)\": \"Munchitos Delicious\",\n  \"NESTLE MUNCH NUTS  MAX\": \"Nestle Munch Nuts Max\",\n  \"Nescafe Classic Latte\": \"Nescafe Classic Latte\",\n  \"Nestle Kit Kat\": \"Nestle Kit Kat\",\n  \"Nestle Kitkat\": \"Nestle Kit Kat\",\n  \"Nestle Kitkat (Rs 20)\": \"Nestle Kit Kat\",\n  \"Nestle Munch Max\": \"Nestle Munch Max\",\n  \"OREO ORIGINAL CHOCOLATEY SANDWICH BISCUITS\": \"Oreo Original Sandwich Biscuit\",\n  \"Oreo vanilla\": \"Oreo Vanilla Creme\",\n  \"Paper Boat Lychee Juice\": \"Paper Boat Lychee Juice 150ml\",\n  \"Pran Potata Cheese Flavoured Biscuits\": \"Pran Potata Cheese Flavour\",\n  \"Pran Potata Cream and Onion\": \"Pran Potata Cream & Onion\",\n  \"Pran Potata Spicy Biscuits\": \"Pran Potata Spicy Biscuits\",\n  \"Pran Potata Spicy Biscuits (Rs 25)\": \"Pran Potata Spicy Biscuits\",\n  \"Real Apple Juice\": \"Real Apple Juice 180ml\",\n  \"Real Coconut Water\": \"Real Active Coconut Water 200ml\",\n  \"Real Guava\": \"Real Guava Juice 180ml\",\n  \"Real Guava Juice 180ml\": \"Real Guava Juice 180ml\",\n  \"Real Juice Mango\": \"Real Mango Juice 180ml\",\n  \"Real Litchi Juice\": \"Real Litchi Juice 180ml\",\n  \"Real Litchi Juice 180ml\": \"Real Litchi Juice 180ml\",\n  \"Real Mango Juice 180ml - 180 ml\": \"Real Mango Juice 180ml\",\n  \"Real Mix Juice 200ml\": \"Real Mixed Fruit Juice 200ml\",\n  \"Real Mixed Fruit\": \"Real Mixed Fruit Juice 200ml\",\n  \"Real Orange Juice 20\": \"Real Orange Juice 180ml\",\n  \"Real pineapple (\\u20b920)\": \"Real Pineapple Juice 180ml\",\n  \"SNICKERS Rs 45\": \"Snickers Bar\",\n  \"Sandwich\": \"Brown Bread Corn Sandwich (Fresh)\",\n  \"Snickers Snicker Snack\": \"Snickers Snack Bar 20g\",\n  \"Snickerss\": \"Snickers Bar\",\n  \"Storia Coconut Water\": \"Real Active Coconut Water 200ml\",\n  \"Storia Coconut Water 200ml\": \"Real Active Coconut Water 200ml\",\n  \"Sunfeast Dark Fantasy Bourbon (Rs.30)\": \"Sunfeast Dark Fantasy Bourbon\",\n  \"Sunfeast Dark Fantasy Choco Creme\": \"Sunfeast Dark Fantasy Choco Creme\",\n  \"Sunfeast Dark Fantasy Sandwich Creme Vanilla\": \"Sunfeast Dark Fantasy Sandwich Creme Vanilla\",\n  \"Sunfeast Fantastik Fruit N Nut Chocolate\": \"Sunfeast Fantastik Fruit & Nut Chocolate\",\n  \"Sunfeast Fantastik Roast Almond 34 g\": \"Sunfeast Fantastik Roast Almond 34g\",\n  \"Too Yumm Karare Chilli Achari\": \"Too Yumm Karare Chilli Achari\",\n  \"Too Yumm Karare Chilli Achari (Rs20)\": \"Too Yumm Karare Chilli Achari\",\n  \"Too yumm veggie stix sour cream and onion chips\": \"Too Yumm Veggie Stix Sour Cream & Onion\",\n  \"Treat rich creme strawberry\": \"Britannia Treat Rich Creme Strawberry\",\n  \"Uncle Chips Spicy Treat\": \"Uncle Chips Spicy Treat\",\n  \"Unibic Snappers Potato Crackers Indi Spice (MRP 25)\": \"Unibic Snappers Indi Spice\",\n  \"Unibic Snappers Potato Cream n Onion\": \"Unibic Snappers Cream & Onion\",\n  \"Verka Namkeen Lassi\": \"Verka Namkeen Lassi\",\n  \"Verka Sweet Lassi\": \"Verka Sweet Lassi\",\n  \"WINKIN Cow Bourbon Shake\": \"Winkin Cow Bourbon Shake\",\n  \"Wicked Gud Korean Spicy\": \"Wicked Gud Korean Spicy\",\n  \"Winkin cow Strawberry\": \"Winkin Cow Strawberry Shake\",\n  \"Winkin cow Vanilla\": \"Winkin Cow Vanilla Shake\",\n  \"Winkin cow chocolate\": \"Winkin Cow Chocolate Shake\",\n  \"Winkin cow lassi\": \"Winkin Cow Lassi\",\n  \"Wrigleys Orbit Mixed Fruit\": \"Wrigley's Orbit Mixed Fruit Gum\",\n  \"Yoga Bar 10g Dark Chocolate & Cranberry Protein Bar\": \"Yogabar Dark Choc & Cranberry Protein Bar\",\n  \"Yoga Bar Apricot Fig\": \"Yogabar Apricot Fig Protein Bar\",\n  \"Yoga Bar Blue Berry Pie (Rs 50)\": \"Yogabar Blueberry Pie Bar\",\n  \"Yogabar Chocolate Chunk Nut\": \"Yogabar Chocolate Chunk Nut\",\n  \"Badam milk pio\": \"Verka Pio Badam Milk\",\n  \"Chocolate pio\": \"Verka Pio Chocolate Dairy Drink\",\n  \"Pista pio bottle\": \"Verka Pio Pista Dairy Drink\",\n  \"Strawberry pio bottle\": \"Verka Pio Strawberry Dairy Drink\",\n  \"Butterscotch pio bottle\": \"Verka Pio Butterscotch Dairy Drink\",\n  \"Mango lassi\": \"Mango Lassi\",\n  \"Strawberry lassi Verka\": \"Verka Strawberry Lassi\",\n  \"Verka chocolate milk\": \"Verka Pio Chocolate Dairy Drink\",\n};\n\nfunction canon(name) {\n  if (!name) return null;\n  const t = String(name).trim();\n  if (CANON.hasOwnProperty(t)) return CANON[t];\n  return t;\n}\n\nconst allItems = $input.all();\nconst salesItem     = allItems.find(i => i.json.type === 'sales');\nconst refillingItem = allItems.find(i => i.json.type === 'refilling');\nconst machineItem   = allItems.find(i => i.json.type === 'machine');\nconst historyItem   = allItems.find(i => i.json.type === 'history');\n\nconst dateStr      = salesItem.json.date;\nconst historyRows  = historyItem ? historyItem.json.rows : [];\n\n// ── DAILY SALES ──────────────────────────────────────────\nconst dailySales = salesItem.json.rows\n  .map(r => ({\n    date:           dateStr,\n    product_id:     String(r['Product ID'] || ''),\n    canonical_name: canon(r['Product Name']),\n    raw_name:       String(r['Product Name'] || '').trim(),\n    brand:          String(r['Brand Name'] || '').trim(),\n    category:       String(r['Category'] || '').trim(),\n    price:          Number(r['Price']) || 0,\n    cashless_qty:   Number(r['Cashless Quantity']) || 0,\n    total_qty:      Number(r['Total Quantity']) || 0,\n    cashless_sales: Number(r['Cashless Sales']) || 0,\n    total_sales:    Number(r['Total Sales']) || 0,\n  }))\n  .filter(r => r.canonical_name !== null);\n\n// ── MACHINE SALES ─────────────────────────────────────────\nconst machineSales = machineItem.json.rows\n  .map(r => ({\n    date:           dateStr,\n    machine:        String(r.machine || ''),\n    product_id:     String(r['Product ID'] || ''),\n    canonical_name: canon(r['Product Name']),\n    brand:          String(r['Brand Name'] || '').trim(),\n    category:       String(r['Category'] || '').trim(),\n    price:          Number(r['Price']) || 0,\n    cash_qty:       Number(r['Cash Quantity']) || 0,\n    cashless_qty:   Number(r['Cashless Quantity']) || 0,\n    total_qty:      Number(r['Total Quantity']) || 0,\n    cash_sales:     Number(r['Cash Sales']) || 0,\n    cashless_sales: Number(r['Cashless Sales']) || 0,\n    total_sales:    Number(r['Total Sales']) || 0,\n  }))\n  .filter(r => r.canonical_name !== null);\n\n// ── REFILLING EVENTS (only rows where something was added) ──\nconst refillingEvents = refillingItem.json.rows\n  .map(r => ({\n    date:           dateStr,\n    product_id:     String(r['Product ID'] || ''),\n    canonical_name: canon(r['Product Name']),\n    raw_name:       String(r['Product Name'] || '').trim(),\n    asset_code:     String(r['Asset Code'] || '').trim(),\n    refiller:       String(r['Refiller Name'] || '').trim(),\n    prev_qty:       Number(r['Previous Quantity']) || 0,\n    qty_added:      Number(r['Quantity']) || 0,\n    qty_after:      Number(r['Quantity After Refill']) || 0,\n    price:          Number(r['Price']) || 0,\n    amount:         Number(r['Amount']) || 0,\n  }))\n  .filter(r => r.canonical_name !== null && r.qty_added > 0);\n\n// ── CURRENT STOCK (latest qty_after per product+machine slot) ──\nconst latestSlot = {};\nrefillingItem.json.rows.forEach(r => {\n  const name = canon(r['Product Name']);\n  if (!name) return;\n  const key = `${r['Product ID']}_${r['Asset Code']}`;\n  latestSlot[key] = { name, qty: Number(r['Quantity After Refill']) || 0 };\n});\nconst currentStock = {};\nObject.values(latestSlot).forEach(({name, qty}) => {\n  currentStock[name] = (currentStock[name] || 0) + qty;\n});\n\n// ── PREDICTIONS ───────────────────────────────────────────\nconst predictions = dailySales.map(row => {\n  const name = row.canonical_name;\n  const hist = historyRows\n    .filter(h => h.canonical_name === name)\n    .sort((a, b) => a.date > b.date ? 1 : -1);\n\n  const last7  = hist.slice(-7).map(h => Number(h.total_qty) || 0);\n  const last30 = hist.slice(-30).map(h => Number(h.total_qty) || 0);\n\n  const avg = arr => arr.length > 0 ? arr.reduce((s, v) => s + v, 0) / arr.length : null;\n  const avg7  = avg(last7)  ?? row.total_qty;\n  const avg30 = avg(last30) ?? row.total_qty;\n\n  // Linear trend (slope) over last 7 days\n  let slope = 0;\n  if (last7.length >= 3) {\n    const n = last7.length;\n    const xm = (n - 1) / 2;\n    const ym = avg7;\n    let num = 0, den = 0;\n    last7.forEach((y, x) => { num += (x - xm) * (y - ym); den += (x - xm) ** 2; });\n    slope = den > 0 ? num / den : 0;\n  }\n\n  const predicted_qty = Math.max(0, Math.round(avg7 + slope));\n  const stock = currentStock[name] || 0;\n  const dts = avg7 > 0 ? Math.floor(stock / avg7) : null;\n\n  return {\n    date_run:                   dateStr,\n    canonical_name:             name,\n    brand:                      row.brand,\n    category:                   row.category,\n    price:                      row.price,\n    today_qty:                  row.total_qty,\n    today_sales:                row.total_sales,\n    avg_qty_7d:                 Math.round(avg7 * 10) / 10,\n    avg_qty_30d:                Math.round(avg30 * 10) / 10,\n    trend_slope_7d:             Math.round(slope * 10) / 10,\n    predicted_tomorrow_qty:     predicted_qty,\n    predicted_tomorrow_revenue: predicted_qty * row.price,\n    current_stock:              stock,\n    days_to_stockout:           dts !== null ? dts : 'N/A',\n    reorder_alert:              (dts !== null && dts <= 2) ? 'YES' : 'No',\n    history_days_available:     hist.length,\n  };\n}).sort((a, b) => b.today_sales - a.today_sales);\n\nreturn [{json: {dailySales, machineSales, refillingEvents, predictions}}];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "exp-sales",
+      "name": "Expand Daily Sales",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nreturn data.dailySales.map(row => ({json: row}));",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "gs-ws-sales",
+      "name": "Write Daily Sales",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        1980,
+        100
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "SPREADSHEET_ID_HERE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Daily Sales",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "exp-mach",
+      "name": "Expand Machine Sales",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nreturn data.machineSales.map(row => ({json: row}));",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "gs-ws-mach",
+      "name": "Write Machine Sales",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "SPREADSHEET_ID_HERE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Machine Sales",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "exp-ref",
+      "name": "Expand Refilling Events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        500
+      ],
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nreturn data.refillingEvents.map(row => ({json: row}));",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "gs-ws-ref",
+      "name": "Write Refilling Events",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        1980,
+        500
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "SPREADSHEET_ID_HERE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Refilling Events",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "exp-pred",
+      "name": "Expand Predictions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        700
+      ],
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nreturn data.predictions.map(row => ({json: row}));",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "gs-ws-pred",
+      "name": "Write Predictions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        1980,
+        700
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "SPREADSHEET_ID_HERE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Predictions",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Date",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Date": {
+      "main": [
+        [
+          {
+            "node": "Search Sales File",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search Refilling File",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search Machine File",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Sales File": {
+      "main": [
+        [
+          {
+            "node": "Download Sales File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Sales File": {
+      "main": [
+        [
+          {
+            "node": "Parse Sales XLSX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Sales XLSX": {
+      "main": [
+        [
+          {
+            "node": "Agg Sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agg Sales": {
+      "main": [
+        [
+          {
+            "node": "Merge All",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Refilling File": {
+      "main": [
+        [
+          {
+            "node": "Download Refilling File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Refilling File": {
+      "main": [
+        [
+          {
+            "node": "Parse Refilling XLSX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Refilling XLSX": {
+      "main": [
+        [
+          {
+            "node": "Agg Refilling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agg Refilling": {
+      "main": [
+        [
+          {
+            "node": "Merge All",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Search Machine File": {
+      "main": [
+        [
+          {
+            "node": "Download Machine File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Machine File": {
+      "main": [
+        [
+          {
+            "node": "Parse Machine XLSX (No Header)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Machine XLSX (No Header)": {
+      "main": [
+        [
+          {
+            "node": "Agg Machine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agg Machine": {
+      "main": [
+        [
+          {
+            "node": "Merge All",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Read History": {
+      "main": [
+        [
+          {
+            "node": "Format History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format History": {
+      "main": [
+        [
+          {
+            "node": "Merge All",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Merge All": {
+      "main": [
+        [
+          {
+            "node": "Process & Predict",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process & Predict": {
+      "main": [
+        [
+          {
+            "node": "Expand Daily Sales",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Expand Machine Sales",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Expand Refilling Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Expand Predictions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Daily Sales": {
+      "main": [
+        [
+          {
+            "node": "Write Daily Sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Machine Sales": {
+      "main": [
+        [
+          {
+            "node": "Write Machine Sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Refilling Events": {
+      "main": [
+        [
+          {
+            "node": "Write Refilling Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Predictions": {
+      "main": [
+        [
+          {
+            "node": "Write Predictions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "vendoge"
+    }
+  ]
+}
